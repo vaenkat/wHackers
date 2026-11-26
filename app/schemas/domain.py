@@ -33,6 +33,17 @@ class CommitmentCreate(BaseModel):
         return self
 
 
+class CommitmentUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    subject: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = None
+    scheduled_start: datetime | None = None
+    scheduled_end: datetime | None = None
+    estimated_minutes: int | None = Field(default=None, gt=0)
+    deadline: datetime | None = None
+    priority: CommitmentPriority | None = None
+
+
 class CommitmentFilter(BaseModel):
     start_date: dt_date | None = None
     end_date: dt_date | None = None
@@ -164,6 +175,8 @@ class ProposalRead(BaseModel):
     commitment_id: uuid.UUID
     user_id: uuid.UUID
     original_version: int
+    original_start: datetime | None = None
+    original_end: datetime | None = None
     proposed_start: datetime
     proposed_end: datetime
     reason: str

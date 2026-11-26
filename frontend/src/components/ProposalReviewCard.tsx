@@ -55,9 +55,11 @@ export function ProposalReviewCard({
             Original Schedule
           </div>
           <div className="mt-1 text-sm font-medium text-slate-800">
-            {commitment
-              ? `${formatLocalDateTime(commitment.scheduled_start)} — ${formatLocalDateTime(commitment.scheduled_end)}`
-              : "Commitment unavailable"}
+            {proposal.original_start && proposal.original_end
+              ? `${formatLocalDateTime(proposal.original_start)} — ${formatLocalDateTime(proposal.original_end)}`
+              : commitment
+                ? `${formatLocalDateTime(commitment.scheduled_start)} — ${formatLocalDateTime(commitment.scheduled_end)}`
+                : "Original time unavailable"}
           </div>
           {commitment && (
             <div className="mt-1 text-xs text-slate-500">

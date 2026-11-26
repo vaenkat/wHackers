@@ -139,6 +139,8 @@ class RescheduleProposal(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     original_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    original_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    original_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     proposed_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     proposed_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)

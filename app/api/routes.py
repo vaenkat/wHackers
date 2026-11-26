@@ -18,6 +18,7 @@ from app.schemas.domain import (
     CommitmentFilter,
     CommitmentOutcomeInput,
     CommitmentRead,
+    CommitmentUpdate,
     ProposalApproveInput,
     ProposalCreate,
     ProposalRead,
@@ -77,6 +78,24 @@ def get_commitment(
         db, user_id=current_user.id, commitment_id=commitment_id
     )
     return CommitmentRead.model_validate(item)
+
+
+@router.patch("/commitments/{commitment_id}", response_model=CommitmentRead)
+def update_commitment(
+    commitment_id: uuid.UUID,
+    payload: CommitmentUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CommitmentRead:
+    """Update editable commitment details and record COMMITMENT_UPDATED."""
+    updated = commitment_service.update_commitment(
+        db,
+        user_id=current_user.id,
+        commitment_id=commitment_id,
+        data=payload,
+        actor=EventActor.USER,
+    )
+    return CommitmentRead.model_validate(updated)
 
 
 @router.get("/commitments/{commitment_id}/history", response_model=list[CommitmentEventRead])

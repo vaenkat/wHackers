@@ -45,6 +45,10 @@ export function App() {
   const [deadline, setDeadline] = useState("");
   const [estimatedMinutes, setEstimatedMinutes] = useState(120);
   const [priority, setPriority] = useState<CommitmentPriority>("MEDIUM");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editSubject, setEditSubject] = useState("");
+  const [editMinutes, setEditMinutes] = useState(120);
 
   // Availability form state
   const [availDate, setAvailDate] = useState("");
@@ -179,6 +183,26 @@ export function App() {
     try {
       const updated = await api.recordOutcome(commitmentId, outcome);
       setStatusMessage(`Marked "${updated.title}" as ${updated.status}.`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update commitment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveEdit(commitmentId: string) {
+    setBusy(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await api.updateCommitment(commitmentId, {
+        title: editTitle,
+        subject: editSubject,
+        estimated_minutes: Number(editMinutes),
+      });
+      setEditingId(null);
+      setStatusMessage(`Updated "${updated.title}" (v${updated.version}).`);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update commitment.");
@@ -607,6 +631,18 @@ export function App() {
                             <button
                               type="button"
                               onClick={() => {
+                                setEditingId(editingId === c.id ? null : c.id);
+                                setEditTitle(c.title);
+                                setEditSubject(c.subject);
+                                setEditMinutes(c.estimated_minutes);
+                              }}
+                              className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
                                 setSelectedCommitmentId(c.id);
                                 setActiveTab("history");
                               }}
@@ -616,6 +652,46 @@ export function App() {
                             </button>
                           </div>
                         </div>
+                        {editingId === c.id && (
+                          <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4">
+                            <input
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              placeholder="Title"
+                              className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                            />
+                            <input
+                              value={editSubject}
+                              onChange={(e) => setEditSubject(e.target.value)}
+                              placeholder="Subject"
+                              className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                            />
+                            <input
+                              type="number"
+                              min={1}
+                              value={editMinutes}
+                              onChange={(e) => setEditMinutes(Number(e.target.value))}
+                              className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                            />
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleSaveEdit(c.id)}
+                                className="rounded bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-700"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingId(null)}
+                                className="rounded border border-slate-300 px-2.5 py-1 text-xs text-slate-600"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ))
                   )}

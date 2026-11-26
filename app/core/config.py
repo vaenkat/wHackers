@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     demo_user_email: str = "student@example.com"
     demo_user_name: str = "Demo Student"
     demo_user_timezone: str = "Asia/Kolkata"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Return configured CORS origins as a cleaned list."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @field_validator("database_url")
     @classmethod

@@ -90,6 +90,8 @@ export interface RescheduleProposal {
   commitment_id: string;
   user_id: string;
   original_version: number;
+  original_start: string | null;
+  original_end: string | null;
   proposed_start: string;
   proposed_end: string;
   reason: string;

@@ -10,7 +10,12 @@ from app.core.exceptions import NotFoundError, ValidationError
 from app.core.time_utils import ensure_utc
 from app.models.enums import CommitmentStatus, EventActor, EventType
 from app.models.models import Commitment
-from app.schemas.domain import CommitmentCreate, CommitmentFilter, CommitmentOutcomeInput
+from app.schemas.domain import (
+    CommitmentCreate,
+    CommitmentFilter,
+    CommitmentOutcomeInput,
+    CommitmentUpdate,
+)
 from app.services.history_service import append_event
 
 
@@ -105,6 +110,65 @@ def get_commitment(
     )
     if commitment is None:
         raise NotFoundError("Commitment not found.")
+    return commitment
+
+
+def update_commitment(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    commitment_id: uuid.UUID,
+    data: CommitmentUpdate,
+    actor: EventActor = EventActor.USER,
+) -> Commitment:
+    """Update editable fields on a commitment, increment version, and log COMMITMENT_UPDATED."""
+    commitment = get_commitment(db, user_id=user_id, commitment_id=commitment_id)
+    changes: dict[str, object] = {}
+
+    if data.title is not None:
+        commitment.title = data.title
+        changes["title"] = data.title
+    if data.subject is not None:
+        commitment.subject = data.subject
+        changes["subject"] = data.subject
+    if data.description is not None:
+        commitment.description = data.description
+        changes["description"] = data.description
+    if data.scheduled_start is not None:
+        commitment.scheduled_start = ensure_utc(data.scheduled_start)
+        changes["scheduled_start"] = commitment.scheduled_start.isoformat()
+    if data.scheduled_end is not None:
+        commitment.scheduled_end = ensure_utc(data.scheduled_end)
+        changes["scheduled_end"] = commitment.scheduled_end.isoformat()
+    if ensure_utc(commitment.scheduled_end) <= ensure_utc(commitment.scheduled_start):
+        raise ValidationError("scheduled_end must be after scheduled_start.")
+    if data.estimated_minutes is not None:
+        if data.estimated_minutes <= 0:
+            raise ValidationError("estimated_minutes must be positive.")
+        commitment.estimated_minutes = data.estimated_minutes
+        changes["estimated_minutes"] = data.estimated_minutes
+    if data.deadline is not None:
+        commitment.deadline = ensure_utc(data.deadline)
+        changes["deadline"] = commitment.deadline.isoformat()
+    if data.priority is not None:
+        commitment.priority = data.priority
+        changes["priority"] = data.priority.value
+
+    if not changes:
+        return commitment
+
+    commitment.version += 1
+    changes["version"] = commitment.version
+    append_event(
+        db,
+        commitment_id=commitment.id,
+        user_id=user_id,
+        event_type=EventType.COMMITMENT_UPDATED,
+        actor=actor,
+        event_data=changes,
+    )
+    db.commit()
+    db.refresh(commitment)
     return commitment
 
 

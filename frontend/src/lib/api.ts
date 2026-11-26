@@ -47,6 +47,12 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  updateCommitment: (commitmentId: string, payload: Partial<CommitmentCreateInput>) =>
+    request<Commitment>(`/api/commitments/${commitmentId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
   recordOutcome: (
     commitmentId: string,
     outcome: Extract<CommitmentStatus, "IN_PROGRESS" | "COMPLETED" | "MISSED">,
