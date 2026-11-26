@@ -9,12 +9,12 @@ See: `.planning/PROJECT.md` (updated 2026-11-26)
 
 ## Current Position
 
-Phase: 2 of 5 (Core Domain Logic & Commitment Integrity Gate complete)
-Plan: Phase 2 complete (services, deterministic feasibility engine, 13/13 tests passing)
-Status: Ready for Phase 3 (MCP Integration & REST API)
-Last activity: 2026-11-26 — Completed Phase 2: domain services, Integrity Gate, and all 15 unit test scenarios passing.
+Phase: 3 of 5 (MCP Integration & REST API complete)
+Plan: Phase 3 complete (12 REST endpoints, 10 MCP v2 tools, MCP Inspector verified)
+Status: Ready for Phase 4 (React Dashboard) after Phase 3 review/commit
+Last activity: 2026-11-26 — Completed Phase 3: FastAPI REST API, MCP SDK v2 Streamable HTTP + stdio server, MCP Inspector verification, and full test suite.
 
-Progress: [████░░░░░░] 40%
+Progress: [██████░░░░] 60%
 
 ## Environment Notes
 
@@ -25,4 +25,4 @@ Progress: [████░░░░░░] 40%
 
 ## Next Step
 
-Proceed to Phase 3: MCP Integration & REST API (official MCP Python SDK v2 `MCPServer`, 10 domain tools over Streamable HTTP + stdio, 12 FastAPI REST endpoints, MCP Inspector verification, and integration tests).
+Review and commit Phase 3, then proceed to Phase 4: React Dashboard.
