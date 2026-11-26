@@ -9,12 +9,12 @@ See: `.planning/PROJECT.md` (updated 2026-11-26)
 
 ## Current Position
 
-Phase: 1 of 5 (Backend Foundation complete)
-Plan: Phase 1 complete (`01b9dc5e92f0` applied, `/api/health` passing)
-Status: Ready for Phase 2 (Core Domain Logic & Commitment Integrity Gate)
-Last activity: 2026-11-26 — Completed Phase 1: `.venv`, SQLAlchemy models, Alembic migration, demo user seed, and `/api/health`.
+Phase: 2 of 5 (Core Domain Logic & Commitment Integrity Gate complete)
+Plan: Phase 2 complete (services, deterministic feasibility engine, 13/13 tests passing)
+Status: Ready for Phase 3 (MCP Integration & REST API)
+Last activity: 2026-11-26 — Completed Phase 2: domain services, Integrity Gate, and all 15 unit test scenarios passing.
 
-Progress: [██░░░░░░░░] 20%
+Progress: [████░░░░░░] 40%
 
 ## Environment Notes
 
@@ -25,4 +25,4 @@ Progress: [██░░░░░░░░] 20%
 
 ## Next Step
 
-Proceed to Phase 2: Core Domain Logic & Commitment Integrity Gate (services, deterministic feasibility engine, transactional approval/rejection, and all 15 unit tests).
+Proceed to Phase 3: MCP Integration & REST API (official MCP Python SDK v2 `MCPServer`, 10 domain tools over Streamable HTTP + stdio, 12 FastAPI REST endpoints, MCP Inspector verification, and integration tests).
