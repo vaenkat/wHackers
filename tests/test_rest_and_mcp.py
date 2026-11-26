@@ -184,7 +184,11 @@ def test_rest_endpoints_and_mcp_parity_flow(client: TestClient) -> None:
         assert reject_resp.status_code == 200
         assert reject_resp.json()["approval_status"] == ApprovalStatus.REJECTED
 
-        # 7. REST retrieves and approves the feasible proposal
+        # 7. REST lists, retrieves, and approves the feasible proposal
+        list_props = client.get("/api/proposals", params={"status": "PENDING"})
+        assert list_props.status_code == 200
+        assert any(p["id"] == feasible_prop_id for p in list_props.json())
+
         get_prop = client.get(f"/api/proposals/{feasible_prop_id}")
         assert get_prop.status_code == 200
 

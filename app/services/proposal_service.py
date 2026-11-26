@@ -155,6 +155,20 @@ def get_proposal(
     return proposal
 
 
+def list_proposals(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    approval_status: ApprovalStatus | None = None,
+) -> list[RescheduleProposal]:
+    """List reschedule proposals scoped to user_id, newest first."""
+    stmt = select(RescheduleProposal).where(RescheduleProposal.user_id == user_id)
+    if approval_status is not None:
+        stmt = stmt.where(RescheduleProposal.approval_status == approval_status)
+    stmt = stmt.order_by(RescheduleProposal.created_at.desc())
+    return list(db.scalars(stmt).all())
+
+
 def approve_proposal(
     db: Session,
     *,

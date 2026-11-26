@@ -9,12 +9,12 @@ See: `.planning/PROJECT.md` (updated 2026-11-26)
 
 ## Current Position
 
-Phase: 3 of 5 (MCP Integration & REST API complete)
-Plan: Phase 3 complete (12 REST endpoints, 10 MCP v2 tools, MCP Inspector verified)
-Status: Ready for Phase 4 (React Dashboard) after Phase 3 review/commit
-Last activity: 2026-11-26 — Completed Phase 3: FastAPI REST API, MCP SDK v2 Streamable HTTP + stdio server, MCP Inspector verification, and full test suite.
+Phase: 4 of 5 (React Dashboard complete)
+Plan: Phase 4 complete (React + TypeScript + Tailwind dashboard, Integrity Gate UI, History Timeline)
+Status: Ready for Phase 5 (Integration, E2E Demo & Documentation)
+Last activity: 2026-11-26 — Completed Phase 4: React dashboard built (`tsc -b && vite build` passing) and `GET /api/proposals` + CORS added.
 
-Progress: [██████░░░░] 60%
+Progress: [████████░░] 80%
 
 ## Environment Notes
 
@@ -25,4 +25,4 @@ Progress: [██████░░░░] 60%
 
 ## Next Step
 
-Review and commit Phase 3, then proceed to Phase 4: React Dashboard.
+Proceed to Phase 5: Integration, E2E Demo & Documentation (9-step E2E demo test, persistence/concurrency checks, and final README/manual updates).

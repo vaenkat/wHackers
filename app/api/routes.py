@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.enums import CommitmentStatus, EventActor
+from app.models.enums import ApprovalStatus, CommitmentStatus, EventActor
 from app.models.models import User
 from app.schemas.domain import (
     AvailabilityCreate,
@@ -133,6 +133,19 @@ def create_availability(
     """Create a manual study availability interval."""
     slot = availability_service.set_availability(db, user_id=current_user.id, data=payload)
     return AvailabilityRead.model_validate(slot)
+
+
+@router.get("/proposals", response_model=list[ProposalRead])
+def list_proposals(
+    approval_status: ApprovalStatus | None = Query(default=None, alias="status"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[ProposalRead]:
+    """List reschedule proposals for the active user."""
+    items = proposal_service.list_proposals(
+        db, user_id=current_user.id, approval_status=approval_status
+    )
+    return [ProposalRead.model_validate(item) for item in items]
 
 
 @router.post("/proposals", response_model=ProposalRead, status_code=status.HTTP_201_CREATED)
