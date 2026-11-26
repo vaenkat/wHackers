@@ -9,12 +9,12 @@ See: `.planning/PROJECT.md` (updated 2026-11-26)
 
 ## Current Position
 
-Phase: 4 of 5 (React Dashboard complete)
-Plan: Phase 4 complete (React + TypeScript + Tailwind dashboard, Integrity Gate UI, History Timeline)
-Status: Ready for Phase 5 (Integration, E2E Demo & Documentation)
-Last activity: 2026-11-26 — Completed Phase 4: React dashboard built (`tsc -b && vite build` passing) and `GET /api/proposals` + CORS added.
+Phase: 5 of 5 (Integration, E2E Demo & Documentation complete)
+Plan: All 5 MVP phases complete (local MVP verified end to end)
+Status: MVP complete — ready for final Phase 5 commit and local/hosted demo
+Last activity: 2026-11-26 — Completed Phase 5: 9-step E2E demo test passing, README & docs finalized.
 
-Progress: [████████░░] 80%
+Progress: [██████████] 100%
 
 ## Environment Notes
 
@@ -25,4 +25,4 @@ Progress: [████████░░] 80%
 
 ## Next Step
 
-Proceed to Phase 5: Integration, E2E Demo & Documentation (9-step E2E demo test, persistence/concurrency checks, and final README/manual updates).
+Commit Phase 5 changes (`tests/test_e2e_demo.py`, `README.md`, `.planning/`). Optional future step: follow `docs/DATABASE_MIGRATION.md` when ready to deploy to AWS RDS/EC2 + Vercel.
