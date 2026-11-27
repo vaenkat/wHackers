@@ -19,6 +19,7 @@ import type {
   CommitmentEvent,
   CommitmentPriority,
   CommitmentStatus,
+  DailyStatusOutput,
   RescheduleProposal,
 } from "./types/api";
 
@@ -29,6 +30,7 @@ export function App() {
   const [commitments, setCommitments] = useState<Commitment[]>([]);
   const [availability, setAvailability] = useState<AvailabilitySlot[]>([]);
   const [proposals, setProposals] = useState<RescheduleProposal[]>([]);
+  const [dailyStatus, setDailyStatus] = useState<DailyStatusOutput | null>(null);
   const [selectedCommitmentId, setSelectedCommitmentId] = useState<string>("");
   const [historyEvents, setHistoryEvents] = useState<CommitmentEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +50,10 @@ export function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editSubject, setEditSubject] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editPriority, setEditPriority] = useState<CommitmentPriority>("MEDIUM");
   const [editMinutes, setEditMinutes] = useState(120);
+  const [editDeadline, setEditDeadline] = useState("");
 
   // Availability form state
   const [availDate, setAvailDate] = useState("");
@@ -65,14 +70,16 @@ export function App() {
     setLoading(true);
     setError(null);
     try {
-      const [cList, aList, pList] = await Promise.all([
+      const [cList, aList, pList, dStatus] = await Promise.all([
         api.listCommitments(),
         api.listAvailability(),
         api.listProposals(),
+        api.getDailyStatus(),
       ]);
       setCommitments(cList);
       setAvailability(aList);
       setProposals(pList);
+      setDailyStatus(dStatus);
       if (cList.length > 0 && !selectedCommitmentId) {
         setSelectedCommitmentId(cList[0].id);
       }
@@ -199,13 +206,75 @@ export function App() {
       const updated = await api.updateCommitment(commitmentId, {
         title: editTitle,
         subject: editSubject,
+        description: editDescription || null,
+        priority: editPriority,
         estimated_minutes: Number(editMinutes),
+        deadline: editDeadline ? new Date(editDeadline).toISOString() : undefined,
       });
       setEditingId(null);
       setStatusMessage(`Updated "${updated.title}" (v${updated.version}).`);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update commitment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStart(commitmentId: string) {
+    setBusy(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await api.startCommitment(commitmentId);
+      setStatusMessage(`Started "${updated.title}" (${updated.status}).`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to start commitment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleComplete(commitment: Commitment) {
+    const rawMins = window.prompt(
+      `Optional actual minutes spent on "${commitment.title}" (leave blank to skip):`,
+      String(commitment.estimated_minutes)
+    );
+    if (rawMins === null) return;
+    const parsedMins = rawMins.trim() === "" ? undefined : Number(rawMins);
+    const note = window.prompt("Optional completion note (leave blank to skip):", "") ?? undefined;
+
+    setBusy(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await api.completeCommitment(
+        commitment.id,
+        Number.isFinite(parsedMins) ? parsedMins : undefined,
+        note?.trim() ? note.trim() : undefined
+      );
+      setStatusMessage(`Completed "${updated.title}".`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to complete commitment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCancel(commitment: Commitment) {
+    const reason = window.prompt(`Reason for cancelling "${commitment.title}":`);
+    if (!reason || !reason.trim()) return;
+    setBusy(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await api.cancelCommitment(commitment.id, reason.trim());
+      setStatusMessage(`Cancelled "${updated.title}".`);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to cancel commitment.");
     } finally {
       setBusy(false);
     }
@@ -363,6 +432,22 @@ export function App() {
           <>
             {activeTab === "overview" && (
               <div className="space-y-6">
+                {dailyStatus && (
+                  <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-sm font-semibold text-indigo-950">
+                        Daily Check-In · {dailyStatus.local_date} ({dailyStatus.timezone})
+                      </div>
+                      <span className="text-xs font-medium text-indigo-800">
+                        {dailyStatus.is_first_check_today ? "First check today" : "Checked in today"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-indigo-900">
+                      {dailyStatus.reminder_message ?? dailyStatus.workload_summary}
+                    </p>
+                  </div>
+                )}
+
                 <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="rounded-lg border border-slate-200 bg-white p-4">
                     <div className="text-xs font-medium text-slate-500">Today&apos;s Sessions</div>
@@ -607,7 +692,7 @@ export function App() {
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => void handleOutcome(c.id, "IN_PROGRESS")}
+                              onClick={() => void handleStart(c.id)}
                               className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                             >
                               Start
@@ -615,7 +700,7 @@ export function App() {
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => void handleOutcome(c.id, "COMPLETED")}
+                              onClick={() => void handleComplete(c)}
                               className="rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
                             >
                               Complete
@@ -630,11 +715,22 @@ export function App() {
                             </button>
                             <button
                               type="button"
+                              disabled={busy}
+                              onClick={() => void handleCancel(c)}
+                              className="rounded border border-neutral-300 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => {
                                 setEditingId(editingId === c.id ? null : c.id);
                                 setEditTitle(c.title);
                                 setEditSubject(c.subject);
+                                setEditDescription(c.description ?? "");
+                                setEditPriority(c.priority);
                                 setEditMinutes(c.estimated_minutes);
+                                setEditDeadline(c.deadline.slice(0, 16));
                               }}
                               className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                             >
@@ -653,42 +749,73 @@ export function App() {
                           </div>
                         </div>
                         {editingId === c.id && (
-                          <div className="mt-3 grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4">
-                            <input
-                              value={editTitle}
-                              onChange={(e) => setEditTitle(e.target.value)}
-                              placeholder="Title"
-                              className="rounded border border-slate-300 px-2.5 py-1 text-xs"
-                            />
-                            <input
-                              value={editSubject}
-                              onChange={(e) => setEditSubject(e.target.value)}
-                              placeholder="Subject"
-                              className="rounded border border-slate-300 px-2.5 py-1 text-xs"
-                            />
-                            <input
-                              type="number"
-                              min={1}
-                              value={editMinutes}
-                              onChange={(e) => setEditMinutes(Number(e.target.value))}
-                              className="rounded border border-slate-300 px-2.5 py-1 text-xs"
-                            />
-                            <div className="flex gap-1.5">
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => void handleSaveEdit(c.id)}
-                                className="rounded bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-700"
+                          <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                            <div className="grid gap-2 sm:grid-cols-3">
+                              <input
+                                value={editTitle}
+                                onChange={(e) => setEditTitle(e.target.value)}
+                                placeholder="Title"
+                                className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                              />
+                              <input
+                                value={editSubject}
+                                onChange={(e) => setEditSubject(e.target.value)}
+                                placeholder="Subject"
+                                className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                              />
+                              <select
+                                value={editPriority}
+                                onChange={(e) => setEditPriority(e.target.value as CommitmentPriority)}
+                                className="rounded border border-slate-300 px-2.5 py-1 text-xs"
                               >
-                                Save
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingId(null)}
-                                className="rounded border border-slate-300 px-2.5 py-1 text-xs text-slate-600"
-                              >
-                                Cancel
-                              </button>
+                                <option value="LOW">LOW</option>
+                                <option value="MEDIUM">MEDIUM</option>
+                                <option value="HIGH">HIGH</option>
+                                <option value="CRITICAL">CRITICAL</option>
+                              </select>
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-3">
+                              <input
+                                value={editDescription}
+                                onChange={(e) => setEditDescription(e.target.value)}
+                                placeholder="Description (optional)"
+                                className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                              />
+                              <input
+                                type="number"
+                                min={1}
+                                value={editMinutes}
+                                onChange={(e) => setEditMinutes(Number(e.target.value))}
+                                className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                              />
+                              <input
+                                type="datetime-local"
+                                value={editDeadline}
+                                onChange={(e) => setEditDeadline(e.target.value)}
+                                className="rounded border border-slate-300 px-2.5 py-1 text-xs"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] text-slate-500">
+                                Note: Scheduled start/end changes require the Integrity Gate (Propose Reschedule).
+                              </span>
+                              <div className="flex gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void handleSaveEdit(c.id)}
+                                  className="rounded bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-700"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingId(null)}
+                                  className="rounded border border-slate-300 px-2.5 py-1 text-xs text-slate-600"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
                             </div>
                           </div>
                         )}

@@ -28,8 +28,8 @@ async def _call_tool(name: str, args: dict) -> dict:
     return res.structured_content
 
 
-def test_mcp_lists_all_10_tools() -> None:
-    """MCP server exposes all 10 specification tools."""
+def test_mcp_lists_all_15_tools() -> None:
+    """MCP server exposes all 15 specification tools."""
     async def _list() -> list[str]:
         tools = await mcp.list_tools()
         return sorted(t.name for t in tools)
@@ -47,6 +47,11 @@ def test_mcp_lists_all_10_tools() -> None:
             "get_proposal",
             "record_outcome",
             "get_commitment_history",
+            "start_commitment",
+            "complete_commitment",
+            "cancel_commitment",
+            "update_commitment",
+            "get_daily_status",
         ]
     )
 

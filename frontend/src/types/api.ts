@@ -18,6 +18,7 @@ export type EventType =
   | "PROGRESS_RECORDED"
   | "COMMITMENT_COMPLETED"
   | "COMMITMENT_MISSED"
+  | "COMMITMENT_CANCELLED"
   | "RESCHEDULE_PROPOSED"
   | "RESCHEDULE_EVALUATED"
   | "RESCHEDULE_APPROVED"
@@ -111,4 +112,26 @@ export interface CommitmentEvent {
   actor: EventActor;
   event_data: Record<string, unknown>;
   created_at: string;
+}
+
+export interface DailyStatusCounts {
+  planned: number;
+  in_progress: number;
+  completed: number;
+  missed: number;
+  cancelled: number;
+  due_today: number;
+  overdue_unfinished: number;
+}
+
+export interface DailyStatusOutput {
+  local_date: string;
+  timezone: string;
+  is_first_check_today: boolean;
+  reminder_message: string | null;
+  scheduled_today: Commitment[];
+  due_today: Commitment[];
+  overdue_unfinished: Commitment[];
+  counts: DailyStatusCounts;
+  workload_summary: string;
 }

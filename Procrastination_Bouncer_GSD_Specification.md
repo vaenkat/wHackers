@@ -203,8 +203,8 @@ Maintain an append-only application-level event history.
 
 Record: - `COMMITMENT_CREATED` - `COMMITMENT_UPDATED` -
 `SESSION_STARTED` - `PROGRESS_RECORDED` - `COMMITMENT_COMPLETED` -
-`COMMITMENT_MISSED` - `RESCHEDULE_PROPOSED` - `RESCHEDULE_EVALUATED` -
-`RESCHEDULE_APPROVED` - `RESCHEDULE_REJECTED`
+`COMMITMENT_MISSED` - `COMMITMENT_CANCELLED` - `RESCHEDULE_PROPOSED` -
+`RESCHEDULE_EVALUATED` - `RESCHEDULE_APPROVED` - `RESCHEDULE_REJECTED`
 
 Every event records: - Event ID - Commitment ID - User ID - Event type -
 Actor (`USER`, `AI_CLIENT` or `SYSTEM`) - Event timestamp - Structured
@@ -291,6 +291,36 @@ Output: updated status and event ID.
 Input: `commitment_id`.
 
 Output: chronologically ordered event records.
+
+### `start_commitment`
+
+Input: `commitment_id`.
+
+Output: updated commitment (`PLANNED` → `IN_PROGRESS`, idempotent).
+
+### `complete_commitment`
+
+Input: `commitment_id`, optional `actual_minutes`, optional `note`.
+
+Output: updated commitment (`IN_PROGRESS` or `PLANNED` → `COMPLETED`, idempotent).
+
+### `cancel_commitment`
+
+Input: `commitment_id`, `reason`.
+
+Output: updated commitment (`CANCELLED`) with `COMMITMENT_CANCELLED` event.
+
+### `update_commitment`
+
+Input: `commitment_id`, optional `title`, `subject`, `description`, `priority`, `estimated_minutes`, `deadline`.
+
+Output: updated commitment. Scheduled time changes must use `propose_reschedule`.
+
+### `get_daily_status`
+
+Input: none.
+
+Output: `local_date`, `timezone`, `is_first_check_today`, `reminder_message` (on first check of local day), `scheduled_today`, `due_today`, `overdue_unfinished`, `counts`, `workload_summary`.
 
 ## 4.2 Approval Interface
 
@@ -455,7 +485,17 @@ Implement the following tables.
   `event_data`      JSONB
   `created_at`      Timestamp
 
-## 6.6 Database Constraints
+## 6.6 `daily_status_checks`
+
+  Field              Type / Constraint
+  ------------------ -------------------
+  `id`               UUID, primary key
+  `user_id`          Foreign key (unique with `local_date`)
+  `local_date`       Date
+  `timezone`         String
+  `first_checked_at` Timestamp
+
+## 6.7 Database Constraints
 
 -   Use UUID primary keys.
 -   Use foreign key constraints.

@@ -35,13 +35,18 @@ When the MVP is built, you will run three things on your machine (usually in sep
 
 ## 3. What Tools Does Our MCP Server Expose?
 
-Once Phase 3 is complete, any connected AI assistant will see these 10 tools:
+Any connected AI assistant will see these **15 tools**:
 
 | Tool Name | What It Does | Modifies Your Schedule? |
 | :--- | :--- | :--- |
 | `create_commitment` | Adds a new study session/task | Creates a new `PLANNED` commitment |
 | `get_commitments` | Lists commitments (filter by date, subject, status) | No (read-only) |
 | `get_commitment` | Gets full details + version of one commitment | No (read-only) |
+| `update_commitment` | Edits title, subject, description, priority, effort, or deadline | Updates metadata (schedule changes require Integrity Gate) |
+| `start_commitment` | Starts a `PLANNED` session (`PLANNED` → `IN_PROGRESS`) | Updates status + logs `SESSION_STARTED` |
+| `complete_commitment` | Completes a session with optional `actual_minutes` and `note` | Updates status + logs `COMMITMENT_COMPLETED` |
+| `cancel_commitment` | Cancels a commitment with a reason | Updates status + logs `COMMITMENT_CANCELLED` |
+| `get_daily_status` | Daily check-in: today's tasks, due today, overdue, and first-check reminder | Records first check of local day |
 | `get_availability` | Shows your free study windows | No (read-only) |
 | `set_availability` | Adds a study availability window | Adds availability |
 | `check_schedule_feasibility` | Dry-run check: would a new time work? | No (read-only) |

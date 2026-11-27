@@ -1,11 +1,12 @@
 """SQLAlchemy 2.x ORM models for Procrastination Bouncer."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     Enum as SAEnum,
     ForeignKey,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -195,3 +197,23 @@ class CommitmentEvent(Base):
     )
 
     commitment: Mapped["Commitment"] = relationship(back_populates="events")
+
+
+class DailyStatusCheck(Base):
+    """Tracks the first daily status check-in per user and local calendar day."""
+
+    __tablename__ = "daily_status_checks"
+    __table_args__ = (
+        UniqueConstraint("user_id", "local_date", name="uq_daily_status_checks_user_date"),
+        Index("ix_daily_status_checks_user_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    local_date: Mapped[date] = mapped_column(Date, nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False)
+    first_checked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

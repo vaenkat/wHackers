@@ -6,7 +6,7 @@ from datetime import datetime, time, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.time_utils import ensure_utc
 from app.models.enums import CommitmentStatus, EventActor, EventType
 from app.models.models import Commitment
@@ -134,14 +134,11 @@ def update_commitment(
     if data.description is not None:
         commitment.description = data.description
         changes["description"] = data.description
-    if data.scheduled_start is not None:
-        commitment.scheduled_start = ensure_utc(data.scheduled_start)
-        changes["scheduled_start"] = commitment.scheduled_start.isoformat()
-    if data.scheduled_end is not None:
-        commitment.scheduled_end = ensure_utc(data.scheduled_end)
-        changes["scheduled_end"] = commitment.scheduled_end.isoformat()
-    if ensure_utc(commitment.scheduled_end) <= ensure_utc(commitment.scheduled_start):
-        raise ValidationError("scheduled_end must be after scheduled_start.")
+    if data.scheduled_start is not None or data.scheduled_end is not None:
+        raise ConflictError(
+            "Scheduled time changes must go through the Commitment Integrity Gate (propose_reschedule).",
+            code="SCHEDULE_CHANGE_REQUIRES_INTEGRITY_GATE",
+        )
     if data.estimated_minutes is not None:
         if data.estimated_minutes <= 0:
             raise ValidationError("estimated_minutes must be positive.")
@@ -215,3 +212,101 @@ def record_outcome(
     db.commit()
     db.refresh(commitment)
     return commitment, event.id
+
+
+def start_commitment(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    commitment_id: uuid.UUID,
+    actor: EventActor = EventActor.USER,
+) -> Commitment:
+    """Transition PLANNED -> IN_PROGRESS idempotently."""
+    commitment = get_commitment(db, user_id=user_id, commitment_id=commitment_id)
+    if commitment.status == CommitmentStatus.IN_PROGRESS:
+        return commitment
+    if commitment.status != CommitmentStatus.PLANNED:
+        raise ConflictError(
+            f"Cannot start commitment in status {commitment.status.value}.",
+            code="INVALID_STATUS_TRANSITION",
+        )
+    updated, _ = record_outcome(
+        db,
+        user_id=user_id,
+        commitment_id=commitment_id,
+        data=CommitmentOutcomeInput(outcome=CommitmentStatus.IN_PROGRESS),
+        actor=actor,
+    )
+    return updated
+
+
+def complete_commitment(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    commitment_id: uuid.UUID,
+    actual_minutes: int | None = None,
+    note: str | None = None,
+    actor: EventActor = EventActor.USER,
+) -> Commitment:
+    """Transition PLANNED or IN_PROGRESS -> COMPLETED idempotently."""
+    commitment = get_commitment(db, user_id=user_id, commitment_id=commitment_id)
+    if commitment.status == CommitmentStatus.COMPLETED:
+        return commitment
+    if commitment.status not in (CommitmentStatus.PLANNED, CommitmentStatus.IN_PROGRESS):
+        raise ConflictError(
+            f"Cannot complete commitment in status {commitment.status.value}.",
+            code="INVALID_STATUS_TRANSITION",
+        )
+    updated, _ = record_outcome(
+        db,
+        user_id=user_id,
+        commitment_id=commitment_id,
+        data=CommitmentOutcomeInput(
+            outcome=CommitmentStatus.COMPLETED,
+            actual_minutes=actual_minutes,
+            notes=note,
+        ),
+        actor=actor,
+    )
+    return updated
+
+
+def cancel_commitment(
+    db: Session,
+    *,
+    user_id: uuid.UUID,
+    commitment_id: uuid.UUID,
+    reason: str,
+    actor: EventActor = EventActor.USER,
+) -> Commitment:
+    """Cancel a commitment with a reason and append COMMITMENT_CANCELLED idempotently."""
+    commitment = get_commitment(db, user_id=user_id, commitment_id=commitment_id)
+    if commitment.status == CommitmentStatus.CANCELLED:
+        return commitment
+    if commitment.status == CommitmentStatus.COMPLETED:
+        raise ConflictError(
+            "Cannot cancel a completed commitment.",
+            code="INVALID_STATUS_TRANSITION",
+        )
+
+    previous_status = commitment.status
+    commitment.status = CommitmentStatus.CANCELLED
+    commitment.version += 1
+
+    append_event(
+        db,
+        commitment_id=commitment.id,
+        user_id=user_id,
+        event_type=EventType.COMMITMENT_CANCELLED,
+        actor=actor,
+        event_data={
+            "previous_status": previous_status.value,
+            "new_status": CommitmentStatus.CANCELLED.value,
+            "reason": reason,
+            "version": commitment.version,
+        },
+    )
+    db.commit()
+    db.refresh(commitment)
+    return commitment

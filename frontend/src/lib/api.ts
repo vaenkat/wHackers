@@ -4,6 +4,7 @@ import type {
   CommitmentCreateInput,
   CommitmentEvent,
   CommitmentStatus,
+  DailyStatusOutput,
   RescheduleProposal,
 } from "../types/api";
 
@@ -52,6 +53,28 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+
+  startCommitment: (commitmentId: string) =>
+    request<Commitment>(`/api/commitments/${commitmentId}/start`, {
+      method: "POST",
+    }),
+
+  completeCommitment: (commitmentId: string, actualMinutes?: number, note?: string) =>
+    request<Commitment>(`/api/commitments/${commitmentId}/complete`, {
+      method: "POST",
+      body: JSON.stringify({
+        actual_minutes: actualMinutes ?? null,
+        note: note ?? null,
+      }),
+    }),
+
+  cancelCommitment: (commitmentId: string, reason: string) =>
+    request<Commitment>(`/api/commitments/${commitmentId}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
+
+  getDailyStatus: () => request<DailyStatusOutput>("/api/daily-status"),
 
   recordOutcome: (
     commitmentId: string,

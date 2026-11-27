@@ -26,6 +26,8 @@ from app.schemas.domain import (
     CommitmentFilter,
     CommitmentOutcomeInput,
     CommitmentRead,
+    CommitmentUpdate,
+    DailyStatusOutput,
     FeasibilityResult,
     ProposalCreate,
     ProposalRead,
@@ -33,6 +35,7 @@ from app.schemas.domain import (
 from app.services import (
     availability_service,
     commitment_service,
+    daily_status_service,
     history_service,
     proposal_service,
 )
@@ -354,6 +357,137 @@ def get_commitment_history(commitment_id: str) -> CommitmentHistoryOutput:
             return CommitmentHistoryOutput(
                 events=[CommitmentEventRead.model_validate(ev) for ev in events]
             )
+    except DomainError as exc:
+        raise ToolError(f"{exc.code}: {exc.message}") from exc
+
+
+@mcp.tool(
+    description="Start a PLANNED study commitment (transitions PLANNED -> IN_PROGRESS idempotently).",
+    structured_output=True,
+)
+def start_commitment(commitment_id: str) -> CommitmentRead:
+    """Start a planned commitment."""
+    cid = _parse_uuid(commitment_id, "commitment_id")
+    try:
+        with SessionLocal() as db:
+            user = ensure_demo_user(db)
+            updated = commitment_service.start_commitment(
+                db, user_id=user.id, commitment_id=cid, actor=EventActor.AI_CLIENT
+            )
+            return CommitmentRead.model_validate(updated)
+    except DomainError as exc:
+        raise ToolError(f"{exc.code}: {exc.message}") from exc
+
+
+@mcp.tool(
+    description=(
+        "Complete an IN_PROGRESS or PLANNED study commitment, optionally recording actual_minutes and a note."
+    ),
+    structured_output=True,
+)
+def complete_commitment(
+    commitment_id: str,
+    actual_minutes: int | None = None,
+    note: str | None = None,
+) -> CommitmentRead:
+    """Complete a commitment."""
+    cid = _parse_uuid(commitment_id, "commitment_id")
+    try:
+        with SessionLocal() as db:
+            user = ensure_demo_user(db)
+            updated = commitment_service.complete_commitment(
+                db,
+                user_id=user.id,
+                commitment_id=cid,
+                actual_minutes=actual_minutes,
+                note=note,
+                actor=EventActor.AI_CLIENT,
+            )
+            return CommitmentRead.model_validate(updated)
+    except DomainError as exc:
+        raise ToolError(f"{exc.code}: {exc.message}") from exc
+
+
+@mcp.tool(
+    description="Cancel a commitment with a reason and record a COMMITMENT_CANCELLED history event.",
+    structured_output=True,
+)
+def cancel_commitment(
+    commitment_id: str,
+    reason: str = Field(min_length=1),
+) -> CommitmentRead:
+    """Cancel a commitment."""
+    cid = _parse_uuid(commitment_id, "commitment_id")
+    try:
+        with SessionLocal() as db:
+            user = ensure_demo_user(db)
+            updated = commitment_service.cancel_commitment(
+                db,
+                user_id=user.id,
+                commitment_id=cid,
+                reason=reason,
+                actor=EventActor.AI_CLIENT,
+            )
+            return CommitmentRead.model_validate(updated)
+    except DomainError as exc:
+        raise ToolError(f"{exc.code}: {exc.message}") from exc
+
+
+@mcp.tool(
+    description=(
+        "Edit commitment details (title, subject, description, priority, estimated_minutes, deadline). "
+        "Does NOT change scheduled_start or scheduled_end; use propose_reschedule for schedule changes."
+    ),
+    structured_output=True,
+)
+def update_commitment(
+    commitment_id: str,
+    title: str | None = None,
+    subject: str | None = None,
+    description: str | None = None,
+    priority: CommitmentPriority | None = None,
+    estimated_minutes: int | None = None,
+    deadline: datetime | None = None,
+) -> CommitmentRead:
+    """Edit non-schedule fields on a commitment."""
+    cid = _parse_uuid(commitment_id, "commitment_id")
+    try:
+        payload = CommitmentUpdate(
+            title=title,
+            subject=subject,
+            description=description,
+            priority=priority,
+            estimated_minutes=estimated_minutes,
+            deadline=deadline,
+        )
+        with SessionLocal() as db:
+            user = ensure_demo_user(db)
+            updated = commitment_service.update_commitment(
+                db,
+                user_id=user.id,
+                commitment_id=cid,
+                data=payload,
+                actor=EventActor.AI_CLIENT,
+            )
+            return CommitmentRead.model_validate(updated)
+    except DomainError as exc:
+        raise ToolError(f"{exc.code}: {exc.message}") from exc
+
+
+@mcp.tool(
+    description=(
+        "Get the student's daily status check-in (today's scheduled commitments, tasks due today, "
+        "overdue unfinished tasks, status counts, and workload summary). "
+        "Use this tool whenever the user asks for a general daily status, today's plan, or check-in."
+    ),
+    structured_output=True,
+)
+def get_daily_status() -> DailyStatusOutput:
+    """Return timezone-aware daily status and first-check-of-day reminder."""
+    try:
+        with SessionLocal() as db:
+            user = ensure_demo_user(db)
+            return daily_status_service.get_daily_status(db, user_id=user.id)
     except DomainError as exc:
         raise ToolError(f"{exc.code}: {exc.message}") from exc
 

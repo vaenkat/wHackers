@@ -13,12 +13,15 @@ from app.models.models import User
 from app.schemas.domain import (
     AvailabilityCreate,
     AvailabilityRead,
+    CommitmentCancelInput,
+    CommitmentCompleteInput,
     CommitmentCreate,
     CommitmentEventRead,
     CommitmentFilter,
     CommitmentOutcomeInput,
     CommitmentRead,
     CommitmentUpdate,
+    DailyStatusOutput,
     ProposalApproveInput,
     ProposalCreate,
     ProposalRead,
@@ -27,6 +30,7 @@ from app.schemas.domain import (
 from app.services import (
     availability_service,
     commitment_service,
+    daily_status_service,
     history_service,
     proposal_service,
 )
@@ -127,6 +131,67 @@ def record_commitment_outcome(
         actor=EventActor.USER,
     )
     return CommitmentRead.model_validate(updated)
+
+
+@router.post("/commitments/{commitment_id}/start", response_model=CommitmentRead)
+def start_commitment(
+    commitment_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CommitmentRead:
+    """Start a PLANNED commitment (PLANNED -> IN_PROGRESS, idempotent)."""
+    updated = commitment_service.start_commitment(
+        db, user_id=current_user.id, commitment_id=commitment_id, actor=EventActor.USER
+    )
+    return CommitmentRead.model_validate(updated)
+
+
+@router.post("/commitments/{commitment_id}/complete", response_model=CommitmentRead)
+def complete_commitment(
+    commitment_id: uuid.UUID,
+    payload: CommitmentCompleteInput | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CommitmentRead:
+    """Complete a PLANNED or IN_PROGRESS commitment with optional actual_minutes and note."""
+    actual = payload.actual_minutes if payload is not None else None
+    note = payload.note if payload is not None else None
+    updated = commitment_service.complete_commitment(
+        db,
+        user_id=current_user.id,
+        commitment_id=commitment_id,
+        actual_minutes=actual,
+        note=note,
+        actor=EventActor.USER,
+    )
+    return CommitmentRead.model_validate(updated)
+
+
+@router.post("/commitments/{commitment_id}/cancel", response_model=CommitmentRead)
+def cancel_commitment(
+    commitment_id: uuid.UUID,
+    payload: CommitmentCancelInput,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> CommitmentRead:
+    """Cancel a commitment with a reason and record COMMITMENT_CANCELLED."""
+    updated = commitment_service.cancel_commitment(
+        db,
+        user_id=current_user.id,
+        commitment_id=commitment_id,
+        reason=payload.reason,
+        actor=EventActor.USER,
+    )
+    return CommitmentRead.model_validate(updated)
+
+
+@router.get("/daily-status", response_model=DailyStatusOutput)
+def get_daily_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> DailyStatusOutput:
+    """Return today's commitments, due today, overdue tasks, and first-check status."""
+    return daily_status_service.get_daily_status(db, user_id=current_user.id)
 
 
 @router.get("/availability", response_model=list[AvailabilityRead])

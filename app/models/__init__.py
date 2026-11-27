@@ -12,6 +12,7 @@ from app.models.models import (
     Availability,
     Commitment,
     CommitmentEvent,
+    DailyStatusCheck,
     RescheduleProposal,
     User,
 )
@@ -23,6 +24,7 @@ __all__ = [
     "CommitmentEvent",
     "CommitmentPriority",
     "CommitmentStatus",
+    "DailyStatusCheck",
     "EventActor",
     "EventType",
     "FeasibilityStatus",

@@ -68,6 +68,25 @@ class CommitmentOutcomeInput(BaseModel):
         return self
 
 
+class CommitmentCancelInput(BaseModel):
+    reason: str = Field(min_length=1)
+
+
+class CommitmentCompleteInput(BaseModel):
+    actual_minutes: int | None = Field(default=None, ge=0)
+    note: str | None = None
+
+
+class DailyStatusCounts(BaseModel):
+    planned: int
+    in_progress: int
+    completed: int
+    missed: int
+    cancelled: int
+    due_today: int
+    overdue_unfinished: int
+
+
 class CommitmentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -86,6 +105,18 @@ class CommitmentRead(BaseModel):
     version: int
     created_at: datetime
     updated_at: datetime
+
+
+class DailyStatusOutput(BaseModel):
+    local_date: dt_date
+    timezone: str
+    is_first_check_today: bool
+    reminder_message: str | None = None
+    scheduled_today: list[CommitmentRead]
+    due_today: list[CommitmentRead]
+    overdue_unfinished: list[CommitmentRead]
+    counts: DailyStatusCounts
+    workload_summary: str
 
 
 class AvailabilityCreate(BaseModel):
